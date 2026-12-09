@@ -68,29 +68,29 @@ fun IndianCurrencyToken(
 @Composable
 private fun IndianCoin(value: Int, modifier: Modifier = Modifier) {
     val (diameter, gradientColors, borderColor, textColor) = when (value) {
-        1 -> Quadruple(56.dp, listOf(Color(0xFFF5F5F5), Color(0xFFBDBDBD)), Color(0xFF757575), Color(0xFF212121))
-        2 -> Quadruple(60.dp, listOf(Color(0xFFECEFF1), Color(0xFF90A4AE)), Color(0xFF546E7A), Color(0xFF102027))
-        else -> Quadruple(66.dp, listOf(Color(0xFFFFE082), Color(0xFFFFB300)), Color(0xFFE65100), Color(0xFF3E2723))
+        1 -> Quadruple(48.dp, listOf(Color(0xFFF5F5F5), Color(0xFFBDBDBD)), Color(0xFF757575), Color(0xFF212121))
+        2 -> Quadruple(50.dp, listOf(Color(0xFFECEFF1), Color(0xFF90A4AE)), Color(0xFF546E7A), Color(0xFF102027))
+        else -> Quadruple(54.dp, listOf(Color(0xFFFFE082), Color(0xFFFFB300)), Color(0xFFE65100), Color(0xFF3E2723))
     }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(diameter)
-            .shadow(4.dp, CircleShape)
+            .shadow(3.dp, CircleShape)
             .clip(CircleShape)
             .background(Brush.radialGradient(gradientColors))
-            .border(2.5.dp, borderColor, CircleShape)
+            .border(2.dp, borderColor, CircleShape)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(diameter - 10.dp)
+                .size(diameter - 8.dp)
                 .border(1.dp, borderColor.copy(alpha = 0.5f), CircleShape)
         ) {
             Text(
                 text = "₹$value",
-                fontSize = if (value == 5) 20.sp else 18.sp,
+                fontSize = if (value == 5) 17.sp else 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = textColor
             )
@@ -108,13 +108,13 @@ private fun IndianBanknote(value: Int, modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
-            .width(104.dp)
-            .height(58.dp)
-            .shadow(4.dp, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp))
+            .width(86.dp)
+            .height(48.dp)
+            .shadow(3.dp, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(Brush.horizontalGradient(bgColors))
-            .border(2.dp, borderColor, RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .border(1.5.dp, borderColor, RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp)
     ) {
         Row(
             modifier = Modifier.matchParentSize(),
@@ -122,22 +122,21 @@ private fun IndianBanknote(value: Int, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("भारतीय रिजर्व बैंक", fontSize = 6.sp, color = accentColor, fontWeight = FontWeight.Bold)
-                Text("₹$value", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = accentColor)
+                Text("भारतीय रिजर्व बैंक", fontSize = 5.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                Text("₹$value", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = accentColor)
             }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.55f))
                     .border(1.dp, borderColor, CircleShape)
             ) {
-                Text("₹", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                Text("₹", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accentColor)
             }
         }
     }
 }
 
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-
