@@ -1,0 +1,258 @@
+package com.rupeedukaan.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.rupeedukaan.app.model.DifficultyLevel
+import com.rupeedukaan.app.ui.components.*
+import com.rupeedukaan.app.viewmodel.ShopViewModel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ShopScreen(viewModel: ShopViewModel, onQuitApp: () -> Unit) {
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.startVoiceQuestion() else viewModel.revealPriceWithVoice()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color(0xFFFFF8E1)
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Header: Title, Stars, Settings & Quit
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🏪 Rupee Dukaan", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4E342E))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(shape = CircleShape, color = Color(0xFFFFECB3)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFF8F00), modifier = Modifier.size(18.dp))
+                                Text(" ${state.starsEarned}", fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                            }
+                        }
+                        IconButton(onClick = { viewModel.toggleSettingsDialog(true) }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color(0xFF5D4037))
+                        }
+                        IconButton(onClick = { viewModel.toggleQuitDialog(true) }) {
+                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Quit", tint = Color(0xFFD32F2F))
+                        }
+                    }
+                }
+                // Level Selector
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DifficultyLevel.entries.forEach { level ->
+                        FilterChip(
+                            selected = state.difficulty == level,
+                            onClick = { viewModel.selectDifficulty(level) },
+                            label = { Text("Lvl ${level.levelNum}", fontWeight = FontWeight.Bold) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Vendor + Speech Bubble + Mic Controls
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(3.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IndianShopkeeperCanvas(isSpeaking = state.isVendorSpeaking)
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFE8F5E9)) {
+                                Text(
+                                    text = state.vendorSpeechText,
+                                    modifier = Modifier.padding(10.dp),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFF1B5E20)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) viewModel.startVoiceQuestion() else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (state.isListening) Color(0xFFD32F2F) else Color(0xFFFF8F00)
+                                    )
+                                ) {
+                                    Icon(Icons.Default.Mic, contentDescription = "Speak")
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (state.isListening) "Listening..." else "Bolkar Poochein")
+                                }
+                                OutlinedButton(onClick = { viewModel.revealPriceWithVoice() }) {
+                                    Text("Ask Price")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Grocery Shelf
+                Text("Grocery Shelf (चीज़ चुनें):", fontWeight = FontWeight.Bold, color = Color(0xFF4E342E))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.catalog, key = { it.id }) { item ->
+                        val isSelected = state.selectedItem?.id == item.id
+                        val isBought = item.id in state.boughtItemIds
+                        Card(
+                            modifier = Modifier
+                                .width(98.dp)
+                                .clickable { viewModel.selectGroceryItem(item) }
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) Color(0xFFFF8F00) else Color(0xFFD7CCC8),
+                                    shape = RoundedCornerShape(14.dp)
+                                ),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (isBought) Color(0xFFE0F2F1) else Color.White)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(item.emoji, fontSize = 30.sp)
+                                Text(item.englishName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(item.hindiName, fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+                                if (isSelected && (state.isPriceRevealed || state.showPriceHint)) {
+                                    Text("₹${state.currentItemPrice}", fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D32))
+                                }
+                            }
+                        }
+                    }
+                }
+                // Payment Counter Tray
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFECB3)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Payment Counter: ₹${state.counterTotal}", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3E2723))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { viewModel.clearCounter() }) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Reset", modifier = Modifier.size(18.dp))
+                                }
+                                Button(
+                                    onClick = { viewModel.verifyPayment() },
+                                    enabled = state.counterItems.isNotEmpty(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                                ) {
+                                    Text("Pay ₹${state.counterTotal}", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 68.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (state.counterItems.isEmpty()) {
+                                Text("Neeche wallet se coins aur notes par tap karein 👇", color = Color(0xFF6D4C41), fontSize = 13.sp)
+                            } else {
+                                state.counterItems.forEach { token ->
+                                    IndianCurrencyToken(currency = token, onClick = { viewModel.returnToWallet(token) })
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Wallet Section
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEFEBE9)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("My Wallet (Remaining: ₹${state.walletTotal})", fontWeight = FontWeight.Bold, color = Color(0xFF3E2723))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            state.walletItems.forEach { token ->
+                                IndianCurrencyToken(currency = token, onClick = { viewModel.moveToCounter(token) })
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.showCelebration) {
+                CelebrationConfettiOverlay(modifier = Modifier.fillMaxSize())
+            }
+
+            if (state.showSettingsDialog) {
+                SettingsDialog(
+                    currentPreset = state.walletPreset,
+                    voiceEnabled = state.voiceEnabled,
+                    showPriceHint = state.showPriceHint,
+                    onSelectPreset = viewModel::updateWalletPreset,
+                    onToggleVoice = viewModel::toggleVoice,
+                    onTogglePriceHint = viewModel::togglePriceHint,
+                    onDismiss = { viewModel.toggleSettingsDialog(false) }
+                )
+            }
+
+            if (state.showQuitDialog) {
+                QuitGameDialog(
+                    starsEarned = state.starsEarned,
+                    onConfirmQuit = onQuitApp,
+                    onDismiss = { viewModel.toggleQuitDialog(false) }
+                )
+            }
+        }
+    }
+}
