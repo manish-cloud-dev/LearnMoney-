@@ -23,6 +23,8 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(ShopUiState())
     val uiState: StateFlow<ShopUiState> = _uiState.asStateFlow()
 
+    private var shelfPriceMap: Map<String, Int> = emptyMap()
+
     private val voiceManager = VoiceShopManager(
         context = application,
         onListeningStateChanged = { listening -> _uiState.update { it.copy(isListening = listening) } },
@@ -33,12 +35,13 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         val items = GroceryCatalogData.allItems
+        shelfPriceMap = assignShelfPrices(items, DifficultyLevel.EASY)
         val firstItem = items.first()
         _uiState.update {
             it.copy(
                 catalog = items,
                 selectedItem = firstItem,
-                currentItemPrice = generatePriceForLevel(DifficultyLevel.EASY),
+                currentItemPrice = shelfPriceMap[firstItem.id] ?: 5,
                 walletItems = buildWallet(WalletPreset.STANDARD_50)
             )
         }
@@ -50,28 +53,34 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     private fun generatePriceForLevel(level: DifficultyLevel): Int =
         Random.nextInt(level.priceRange.first, level.priceRange.last + 1)
 
+    private fun assignShelfPrices(items: List<GroceryProduct>, level: DifficultyLevel): Map<String, Int> =
+        items.associate { it.id to generatePriceForLevel(level) }
+
     fun selectDifficulty(level: DifficultyLevel) {
-        val nextItem = _uiState.value.selectedItem ?: GroceryCatalogData.allItems.first()
-        val newPrice = generatePriceForLevel(level)
+        val items = _uiState.value.catalog
+        shelfPriceMap = assignShelfPrices(items, level)
+        val currentItem = _uiState.value.selectedItem ?: items.first()
         _uiState.update {
             it.copy(
                 difficulty = level,
-                selectedItem = nextItem,
-                currentItemPrice = newPrice,
+                selectedItem = currentItem,
+                currentItemPrice = shelfPriceMap[currentItem.id] ?: generatePriceForLevel(level),
                 isPriceRevealed = false,
                 counterItems = emptyList(),
                 walletItems = buildWallet(it.walletPreset),
-                vendorSpeechText = "Naya level! ${nextItem.englishName} par tap karke daam poochein."
+                vendorSpeechText = "Naya level! ${currentItem.englishName} par tap karke daam poochein."
             )
         }
     }
 
     fun selectGroceryItem(item: GroceryProduct) {
-        val price = generatePriceForLevel(_uiState.value.difficulty)
+        if (_uiState.value.selectedItem?.id == item.id) return
+
+        val lockedPrice = shelfPriceMap[item.id] ?: generatePriceForLevel(_uiState.value.difficulty)
         _uiState.update {
             it.copy(
                 selectedItem = item,
-                currentItemPrice = price,
+                currentItemPrice = lockedPrice,
                 isPriceRevealed = false,
                 counterItems = emptyList(),
                 walletItems = buildWallet(it.walletPreset),
@@ -163,14 +172,21 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
     private fun advanceToNextItem() {
         val state = _uiState.value
         val remaining = state.catalog.filterNot { it.id in state.boughtItemIds }
-        val next = remaining.firstOrNull() ?: state.catalog.random()
-        val resetBought = if (remaining.isEmpty()) emptySet() else state.boughtItemIds
+        val isNewRound = remaining.isEmpty()
+
+        if (isNewRound) {
+            shelfPriceMap = assignShelfPrices(state.catalog, state.difficulty)
+        }
+
+        val next = remaining.firstOrNull() ?: state.catalog.first()
+        val resetBought = if (isNewRound) emptySet() else state.boughtItemIds
+
         _uiState.update {
             it.copy(
                 showCelebration = false,
                 boughtItemIds = resetBought,
                 selectedItem = next,
-                currentItemPrice = generatePriceForLevel(it.difficulty),
+                currentItemPrice = shelfPriceMap[next.id] ?: generatePriceForLevel(it.difficulty),
                 isPriceRevealed = false,
                 counterItems = emptyList(),
                 walletItems = buildWallet(it.walletPreset),
@@ -200,4 +216,3 @@ class ShopViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
     }
 }
-
